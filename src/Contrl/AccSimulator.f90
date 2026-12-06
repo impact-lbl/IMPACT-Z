@@ -100,6 +100,10 @@
         double precision, allocatable, dimension(:) :: currlist0,qmcclist0
         integer :: iend,jend,ibalend,nstepend
         real*8 :: zend, zblengend
+
+        ! for ibs
+        integer :: flagibs,nsliceibs
+        real*8 :: coulog
       contains
         !set up objects and parameters.
         subroutine init_AccSimulator(time)
@@ -544,7 +548,7 @@
         call random_seed(SIZE=seedsize)
         allocate(seedarray(seedsize))
         do i = 1, seedsize
-            seedarray(i) = 10.0d0 + myid*Dim*20+i*1.0d0*myid
+            seedarray(i) = 10.0d0 + myid*Dim*20+i*1.0d0*myid + 11*Dim
         enddo
         call random_seed(PUT=seedarray)
         call random_number(rancheck)
@@ -655,6 +659,8 @@
 !        zend = 0.0
         flagbtw = 0
         scwk = 1.0d0
+
+        flagibs = 0
 
         call getpost_Pgrid2d(grid2d,myid,myidy,myidx)
         call getcomm_Pgrid2d(grid2d,comm2d,commcol,commrow)
@@ -799,8 +805,18 @@
           if(bitype.eq.-20) then
             call getparam_BeamLineElem(Blnelem(i),3,b0)
             call getparam_BeamLineElem(Blnelem(i),4,tmp1)
-            qmass = abs(Bpts%Charge)/Bpts%Mass
-            call engheater_BPM(Bpts%Pts1,Nplocal,b0,qmass)
+
+            if(abs(tmp1).lt.0.5d0) then
+              qmass = abs(Bpts%Charge)/Bpts%Mass
+              call engheater_BPM(Bpts%Pts1,Nplocal,b0,qmass)
+              flagibs = 0
+            else if(tmp1.ge.0.5d0) then
+              nsliceibs = bmpstp
+              coulog = b0
+              flagibs = 1
+            else if(tmp1.le.-0.5d0) then
+              flagibs = 0
+            endif
           endif
 
           !switch integrator types
@@ -1055,6 +1071,7 @@
                 flagcsr = 1
               endif
 
+            if(bmpstp.le.1000) then
               !transfter to the Transport coordinate (except the 5th coordinate 
               !is -v dt instead of v dt) and apply front edge transfer map
               dpi = 2*asin(1.0d0)
@@ -1091,6 +1108,29 @@
               call Fpol_Dipole(hd0,hF,tanphiF,tanphiFb,hd1,&
                                  psi1,Bpts%Pts1,angF,Nplocal,gamma0,qm0)
               angz = 0.0
+            !exact sector model
+            else
+              gamma0 = -Bpts%refptcl(6)
+              beta0 = sqrt(1.0-1.0/gamma0/gamma0)
+              qm0 = Bpts%Charge/Bpts%Mass
+
+              Bpts%refptcl(5) = Bpts%refptcl(5)+blength/(Scxl*beta0)
+
+              hgap = 2*dparam(5)
+              ang0 = dparam(2)
+              hd1 = dparam(3) !k1
+              angF = dparam(6) !e1
+              angB = dparam(7) !e2
+              hF = dparam(8) !1/r1
+              hB = dparam(9) !/1/r2
+              dstr1 = dparam(10) !fringe field K of entrance
+              dstr2 = dstr1 !fringe field K of exit. here, assume Kb = Kf
+              hd0 = ang0/blength !k0
+              r0  = 1.0d0/hd0
+              qm0 = Bpts%Charge/Bpts%Mass
+
+              call Fpolhwlee_Dipole(hd0,hd1,hF,hgap,dstr1,angF,Bpts%Pts1,Nplocal,gamma0,qm0)
+            endif
           endif
 !-------------------------------------------------------------------
 ! loop through 'bnseg' numerical segments in each beam element
@@ -1425,6 +1465,8 @@
                 call map2_BeamBunch(Bpts,tau2,Nxlocal,Nylocal,Nzlocal,&
                    Potential%FieldQ,Ageom,grid2d,Flagbc,Perdlen)
               endif
+
+
               if(bitype.ne.4) then
                 call map1_BeamBunch(Bpts,Blnelem(i),z,tau1,bitype,&
                                     bnseg,j,ihlf)
@@ -1437,8 +1479,13 @@
                   b0 =abs(brho*dparam(2)/blength)
                   call ISRchicane(Bpts%Pts1,Nplocal,tau2,gamma0,b0)
                 endif
-                call Sector_Dipole(tau1,beta0,hd0,hd1,Bpts%Pts1,&
+                if(bmpstp.le.1000) then
+                  call Sector_Dipole(tau1,beta0,hd0,hd1,Bpts%Pts1,&
                                    Nplocal,qm0)
+                else
+                  call exactSector_Dipole(tau1,beta0,hd0,r0,hd1,Bpts%Pts1,&
+                       Nplocal,qm0)
+                endif
                 z = z + tau1
                 angz = angz + tau1*hd0
                 !print*,"after sec2: ",z,angz
@@ -1452,6 +1499,7 @@
                 call map2_BeamBunch(Bpts,Blnelem(i),z,tau2,Nxlocal,Nylocal,&
                            Nzlocal,Potential%FieldQ,Ageom,grid2d,Flagbc,Flagerr)
               endif
+
               if(bitype.ne.4) then
                 call map1_BeamBunch(Bpts,z,tau2)
               else
@@ -1462,18 +1510,27 @@
                   b0 =abs(brho*dparam(2)/blength)
                   call ISRchicane(Bpts%Pts1,Nplocal,tau2,gamma0,b0)
                 endif
-                call Sector_Dipole(tau1,beta0,hd0,hd1,Bpts%Pts1,&
+                if(bmpstp.le.1000) then
+                  call Sector_Dipole(tau1,beta0,hd0,hd1,Bpts%Pts1,&
                                  Nplocal,qm0)
+                else
+                  call exactSector_Dipole(tau1,beta0,hd0,r0,hd1,Bpts%Pts1,&
+                       Nplocal,qm0)
+                endif
                 z = z + tau1
                 angz = angz + tau1*hd0
               endif
             endif
-            !print*,"pass sec2: ",z
-
 
             if(Flagerr.eq.1) then
                 call geomerrT_BeamBunch(Bpts,Blnelem(i)) 
             end if
+
+            if(flagibs.eq.1) then
+                gam0 = -Bpts%refptcl(6)
+                call ibsAnaEng_BPM(Bpts%Pts1,Bpts%Nptlocal,Bpts%Npt,nsliceibs,qchg,&
+                               tau2,coulog,gam0)
+            endif
 
             if(Flagdiag.eq.1) then
                 call diagnostic1_Output(z,Bpts,nchrg,nptlist0)
@@ -1489,8 +1546,12 @@
 !end loop bnseg
 !---------------------------------------------------------------------
           if(bitype.eq.4) then
+            if(bmpstp.le.1000) then
               call Bpol_Dipole(hd0,hB,tanphiB,tanphiBb,hd1,&
                                psi2,Bpts%Pts1,angB,Nplocal,gamma0,qm0)
+            else
+              call Bpolhwlee_Dipole(hd0,hd1,hB,hgap,dstr2,angB,Bpts%Pts1,Nplocal,gamma0,qm0)
+            endif
           endif
           !if(Flagerr.eq.1) then
           !      call geomerrT_BeamBunch(Bpts,Blnelem(i)) 

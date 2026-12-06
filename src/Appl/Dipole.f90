@@ -786,4 +786,254 @@
         enddo
 
         end subroutine Sector_Dipole
+
+        !Transfer map follows the K. Hwang and S. Y. Lee's fringe field model, PRAB paper.
+        !here, k0,k4,k5,k6 are set to zeros; k2 = fint
+        subroutine Fpolhwlee_Dipole(h0,h1,k3,hgap,fint,ang,ptarry1,Nplocal,gam0,qm0)
+        implicit none
+        include 'mpif.h'
+        integer, intent(in) :: Nplocal
+        double precision, pointer, dimension(:,:) :: ptarry1
+        double precision :: h0,h1,ang,hgap,fint,k3,gam0,qm0
+        double precision, dimension(6) :: ptarry2
+        double precision :: tanphi,tanphi2,tanphi3,sinphi2,secphi2,secphi,secphi3
+        integer :: i
+        real*8 :: gambet2,gambet,beta0,x,px,y,py,ivonepdel,omega,z
+        real*8, dimension(9) :: c
+        real*8 :: qmrel
+
+        sinphi2 = sin(ang)*sin(ang)
+        tanphi = tan(ang)
+        tanphi2 = tanphi**2
+        tanphi3 = tanphi**3
+
+        secphi = 1.0d0/cos(ang)
+        secphi2 = secphi**2
+        secphi3 = secphi2*secphi
+
+        beta0 = sqrt(1.0d0-1.0d0/gam0**2)
+        gambet =  gam0*beta0
+        gambet2 =  gam0*beta0**2
+
+        c(1) = h0*tanphi
+        c(2) = h0*tanphi2
+        c(3) = h0**2*tanphi3
+        c(4) = h0*secphi2
+        c(5) = h0**2*tanphi*secphi2
+        c(6) = h0**2*secphi3*(1.0d0+sinphi2)*fint*hgap
+        c(7) = h1*tanphi
+        c(8) = h0**2*secphi
+        c(9) = h0**2*secphi3
+
+        ptarry2 = 0.0d0
+
+        do i = 1, Nplocal
+          x = ptarry1(1,i)*Scxl
+          px = ptarry1(2,i)/gambet
+          y = ptarry1(3,i)*Scxl
+          py = ptarry1(4,i)/gambet
+          z = -ptarry1(5,i)*Scxl*beta0
+
+          !1+delta
+          !ivonepdel = 1.0d0/(1.0d0-ptarry1(6,i)/gambet2)
+          qmrel = (ptarry1(7,i)-qm0)/qm0
+          ivonepdel = 1.0d0/(1.0d0+(qmrel/beta0-ptarry1(6,i)/gambet2))
+
+          ptarry2(1) = x + 0.5d0*(-c(2)*x**2 + c(4)*y**2)*ivonepdel
+
+          ptarry2(2) = px + c(1)*x+c(2)*(x*px-y*py)*ivonepdel + &
+                    0.5d0*y**2*(h0*c(1)+2*c(3))*ivonepdel + &
+                    c(7)*(x**2-y**2)*ivonepdel
+
+          ptarry2(3) = y + c(2)*x*y*ivonepdel
+
+          ptarry2(4) = py + y*(-c(1) + c(6)*ivonepdel) - &
+                            x*py*c(2)*ivonepdel-y*px*c(4)*ivonepdel + &
+                            k3*y**3/hgap*ivonepdel*(2.0d0/3.0d0*c(8)-4.0d0/3.0d0*c(9)) - &
+                            2*x*y*c(7)*ivonepdel 
+
+          omega = (x**2-y**2)*c(1)/2 + y**2*c(6)*ivonepdel/2+x**3*(4*c(7)-c(3))*ivonepdel/12+&
+                x*y**2*(-4*c(7)+c(1)*c(4))*ivonepdel/4+(x**2*px-2*x*y*py)*c(2)*ivonepdel/2-&
+                y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap
+          ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
+
+          ptarry1(1,i) = ptarry2(1)/Scxl
+          ptarry1(2,i) = ptarry2(2)*gambet
+          ptarry1(3,i) = ptarry2(3)/Scxl
+          ptarry1(4,i) = ptarry2(4)*gambet
+          ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
+        enddo
+
+        end subroutine Fpolhwlee_Dipole
+
+        subroutine Bpolhwlee_Dipole(h0,h1,k3,hgap,fint,ang,ptarry1,Nplocal,gam0,qm0)
+        implicit none
+        include 'mpif.h'
+        integer, intent(in) :: Nplocal
+        double precision, pointer, dimension(:,:) :: ptarry1
+        double precision :: h0,h1,ang,hgap,fint,k3,gam0,qm0
+        double precision, dimension(6) :: ptarry2
+        double precision :: tanphi,tanphi2,tanphi3,sinphi2,secphi2,secphi,secphi3
+        integer :: i
+        real*8 :: gambet2,gambet,beta0,x,px,y,py,omega,ivonepdel,z,qmrel
+        real*8, dimension(9) :: c
+
+        sinphi2 = sin(ang)*sin(ang)
+        tanphi = tan(ang)
+        tanphi2 = tanphi**2
+        tanphi3 = tanphi**3
+
+        secphi = 1.0d0/cos(ang)
+        secphi2 = secphi**2
+        secphi3 = secphi2*secphi
+
+        beta0 = sqrt(1.0d0-1.0d0/gam0**2)
+        gambet =  gam0*beta0
+        gambet2 =  gam0*beta0**2
+
+        c(1) = h0*tanphi
+        c(2) = h0*tanphi2
+        c(3) = h0**2*tanphi3
+        c(4) = h0*secphi2
+        c(5) = h0**2*tanphi*secphi2
+        c(6) = h0**2*secphi3*(1.0d0+sinphi2)*fint*hgap
+        c(7) = h1*tanphi
+        c(8) = h0**2*secphi
+        c(9) = h0**2*secphi3
+
+        ptarry2 = 0.0d0
+
+        do i = 1, Nplocal
+          x = ptarry1(1,i)*Scxl
+          px = ptarry1(2,i)/gambet
+          y = ptarry1(3,i)*Scxl
+          py = ptarry1(4,i)/gambet
+          z = -ptarry1(5,i)*Scxl*beta0
+
+          !ivonepdel = 1.0d0/(1.0d0-ptarry1(6,i)/gambet2)
+          qmrel = (ptarry1(7,i)-qm0)/qm0
+          ivonepdel = 1.0d0/(1.0d0+(qmrel/beta0-ptarry1(6,i)/gambet2))
+
+          ptarry2(1) = x + 0.5d0*h0*(tanphi2*x**2 - &
+                     secphi2*y**2)*ivonepdel
+
+          ptarry2(2) = px + h0*tanphi*x-h0*tanphi2*(x*px-y*py)*ivonepdel - &
+                       0.5d0*h0**2*(x**2+y**2)*tanphi3*ivonepdel + &
+                       h1*tanphi*(x**2-y**2)*ivonepdel
+
+          ptarry2(3) = y - h0*tanphi2*x*y*ivonepdel
+
+          ptarry2(4) = py + y*(-h0*tanphi + h0**2*(1.0d0+sinphi2)*secphi3*fint*hgap*ivonepdel) + &
+                            (x*py+y*px)*h0*tanphi2*ivonepdel+y*px*h0*ivonepdel+x*y*h0**2*secphi2*tanphi*ivonepdel + &
+                            k3*y**3*h0**2/hgap*ivonepdel*(2.0d0/3.0d0*secphi-4.0d0/3.0d0*secphi3) - &
+                             2*x*y*h1*tanphi*ivonepdel         
+
+          omega = (x**2-y**2)*c(1)/2 + y**2*c(6)*ivonepdel/2+x**3*(4*c(7)-c(3))*ivonepdel/12+&
+          x*y**2*(-4*c(7)+c(1)*c(4))*ivonepdel/4-(x**2*px-2*x*y*py)*c(2)*ivonepdel/2+&
+          y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap
+          ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
+
+          ptarry1(1,i) = ptarry2(1)/Scxl
+          ptarry1(2,i) = ptarry2(2)*gambet
+          ptarry1(3,i) = ptarry2(3)/Scxl
+          ptarry1(4,i) = ptarry2(4)*gambet
+          ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
+        enddo
+
+        end subroutine Bpolhwlee_Dipole
+
+! The following implement a kick-bend-kick model of Etienne Forest for an
+! ideal sector + V(k1,...) component. Here, the bend model is exact solution
+! of Hamliton equation 2.71 in Rob Ryne's USPAS note.
+!here, b0 carry the sign of the field,particle b0 = qB0/p_0, k1 = qB1/p_0.
+!for different charge state inside the beam, b0 and k1 need to be adjusted.
+        subroutine exactSector_Dipole(len,beta0,b01,rho,k10,ptarry1,Nplocal,qm0)
+        implicit none
+        include 'mpif.h'
+        integer, intent(in) :: Nplocal
+!        double precision, dimension(6,Nplocal) :: ptarry1
+        double precision, pointer, dimension(:,:) :: ptarry1
+        real*8 :: len,beta0,b01,rho,qm0,k1,k10
+        double precision, dimension(6) :: tmpt
+        real*8 :: h0,gambet0,theta,gamma0,pz,pxl,dpxl,xl,yl,tl,th1,th2,&
+                  tmp1,pxhlf,pyhlf,gam0,gam,gambet00,b0,pz1,qmrel
+       
+        integer :: i
+
+        gambet0 = beta0/sqrt(1.0d0-beta0**2)
+        gam0 = 1.0d0/sqrt(1.0d0-beta0**2)
+        theta = len/rho
+        h0 = 1.d0/rho
+
+!        print*,"rho: ",len,rho,b0,k1,ptarry1(1:6,1)
+        !k1 = 0.0d0
+        k1 = k10
+        b0 = b01
+        gambet00 = gambet0
+
+!        gambet0 = 1.0d0
+!        Scxl = 1.0d0
+
+        do i = 1, Nplocal
+
+! coordinate transformation from the IMPACT to the MAD/MaryLie coordinate.
+          tmpt(1) = ptarry1(1,i)*Scxl
+          tmpt(2) = ptarry1(2,i)/gambet0
+          tmpt(3) = ptarry1(3,i)*Scxl
+          tmpt(4) = ptarry1(4,i)/gambet0
+          tmpt(5) = -ptarry1(5,i)*Scxl
+
+          qmrel = (ptarry1(7,i)-qm0)/qm0
+
+          tmpt(6) = -ptarry1(6,i)/gambet0 + qmrel
+
+! apply half thin lens kick from k1, from MaryLie manual paper...
+          pxhlf = tmpt(2) - k1*(tmpt(1)+h0*(3.0d0*tmpt(1)**2+&
+                  tmpt(3)**2)/8.0d0-h0**2*&
+                 (3*tmpt(1)**3+tmpt(1)*tmpt(3)**2)/16)*len/2
+          pyhlf = tmpt(4) + k1*(tmpt(3)-h0*tmpt(1)*tmpt(3)/4+&
+                  h0**2*(tmpt(3)*tmpt(1)**2-tmpt(3)**3)/16)*len/2
+          tmpt(2) = pxhlf
+          tmpt(4) = pyhlf
+
+! the following is the exact solution to the ideal sector bend
+          pz = dsqrt(1.0d0+2.0d0*tmpt(6)/beta0+tmpt(6)**2- &
+               tmpt(2)**2-tmpt(4)**2)
+          pxl = tmpt(2)*dcos(theta)+(pz-b0*(rho+tmpt(1)))*dsin(theta)
+          dpxl = -tmpt(2)*dsin(theta)/rho+(pz-b0*(rho+tmpt(1)))*dcos(theta)/rho
+          pz1 = dsqrt(1.0d0+2.0d0*tmpt(6)/beta0+tmpt(6)**2- &
+               pxl**2-tmpt(4)**2)
+          xl = rho/b0*(pz1/rho-dpxl-b0)
+          tmp1 = dsqrt(1.0d0+2.0d0*tmpt(6)/beta0+tmpt(6)**2-tmpt(4)**2)
+          th1 = dasin(tmpt(2)/tmp1)
+          th2 = dasin(pxl/tmp1)
+          yl = tmpt(3)+ tmpt(4)*len/(b0*rho)+tmpt(4)/b0*(th1-th2)
+          tl = tmpt(5)-tmpt(6)*len/(b0*rho)-(1.0d0/beta0+tmpt(6))/b0*(th1-th2)
+          !tl = tmpt(5)-tmpt(6)*len/(b0*rho)-(1.0d0/beta0+tmpt(6))/b0*(th1-th2) + (1.0d0-h0/b0)*len/beta0
+
+!          print*,"th: ",th1,th2,tmpt(5),tmpt(6),len,b0,rho,beta0
+          tmpt(1) = xl
+          tmpt(2) = pxl
+          tmpt(3) = yl
+          tmpt(5) = tl
+
+! apply another half thin lens kick from k1,...
+          pxhlf = tmpt(2) - k1*(tmpt(1)+h0*(3.0d0*tmpt(1)**2+&
+                  tmpt(3)**2)/8.0d0-h0**2*&
+                  (3*tmpt(1)**3+tmpt(1)*tmpt(3)**2)/16)*len/2
+          pyhlf = tmpt(4) + k1*(tmpt(3)-h0*tmpt(1)*tmpt(3)/4+&
+                  h0**2*(tmpt(3)*tmpt(1)**2-tmpt(3)**3)/16)*len/2
+          tmpt(2) = pxhlf
+          tmpt(4) = pyhlf
+
+! coordinate transformation from the MAD to the IMPACT coordinate.
+          ptarry1(1,i) = tmpt(1)/Scxl
+          ptarry1(2,i) = tmpt(2)*gambet0
+          ptarry1(3,i) = tmpt(3)/Scxl
+          ptarry1(4,i) = tmpt(4)*gambet0
+          ptarry1(5,i) = -tmpt(5)/Scxl
+          !ptarry1(6,i) = qmrel-tmpt(6)*gambet0
+        enddo
+
+        end subroutine exactSector_Dipole
       end module Dipoleclass

@@ -572,4 +572,182 @@
         enddo
 
         end subroutine kickextmap_BPM
+
+      !IBS indueced energy spread from G. Penn's analytical expression
+      subroutine ibsAnaEng_BPM(pts,innp,npt,nslice,qchg,&
+                           ds,coulog,gam0)
+      implicit none
+      include 'mpif.h'
+      integer :: innp,nslice
+      integer :: npt
+      real*8, pointer, dimension(:,:) :: pts
+      real*8, dimension(nslice) :: xx,xx2,&
+      px,px2,yy,yy2,py,py2,count,sigx,sigpx,sigy,sigpy
+      real*8, dimension(innp) :: rndgs
+      real*8, dimension(nslice,9) :: tmparry,tmpglb
+      real*8 :: qchg,gam0,coulog,ds
+      integer :: i,iz,iz1,nsend,ierr
+      real*8 :: hz,zz,&
+                ab,clite,sclcur,zmin,zmax,zmingl,zmaxgl
+      real*8 :: sgx,sgpx,sgy,sgpy,cur,sigv,sz,dens,sigdg,curAlf,re,&
+                cons1,cons2,cons,pilc,gam,beta0
+
+      pilc = 2*asin(1.0d0)
+      curAlf = 17.05d3
+      re = 2.81794d-15
+      cons1 = ds*sqrt(pilc)*coulog*re/gam0/curAlf/Scxl/Scxl
+
+
+      clite = 2.99792458d8
+      sclcur = clite*qchg/npt
+
+      beta0 = sqrt(1.0d0-1.0d0/gam0**2)
+
+      zmin = 1.e12
+      zmax = -1.e12
+      do i = 1, innp
+        if(zmin.ge.pts(5,i)) then
+          zmin = pts(5,i)
+        endif
+        if(zmax.le.pts(5,i)) then
+          zmax = pts(5,i)
+        endif
+      enddo
+      call MPI_ALLREDUCE(zmin,zmingl,1,MPI_DOUBLE_PRECISION,&
+                            MPI_MIN,MPI_COMM_WORLD,ierr)
+      call MPI_ALLREDUCE(zmax,zmaxgl,1,MPI_DOUBLE_PRECISION,&
+                            MPI_MAX,MPI_COMM_WORLD,ierr)
+
+      !avoid index overflow
+      zmin = zmingl - (zmaxgl-zmingl)*0.5e-5
+      zmax = zmaxgl + (zmaxgl-zmingl)*0.5e-5
+
+      hz = (zmax-zmin)/(nslice-1)
+      cons2 = sclcur/(hz*scxl*beta0)
+
+      cons = cons1*cons2
+
+      count = 0.0
+      xx = 0.0
+      xx2 = 0.0
+      px = 0.0
+      px2 = 0.0
+      yy = 0.0
+      yy2 = 0.0
+      py = 0.0 
+      py2 = 0.0 
+      !calculate the mean of each slice by linear deposition
+      do i = 1, innp
+        iz = (pts(5,i)-zmin)/hz + 1
+        if(iz.lt.1) iz = 1
+        if(iz.ge.nslice) iz = nslice-1
+        iz1 = iz + 1
+        ab = ((zmin-pts(5,i))+iz*hz)/hz
+        count(iz) = count(iz) + ab
+        count(iz1) = count(iz1) + 1.0d0 - ab
+        gam = gam0-pts(6,i)
+        xx(iz) = xx(iz) + pts(1,i)*ab
+        xx(iz1) = xx(iz1) + pts(1,i)*(1.0d0-ab) 
+        xx2(iz) = xx2(iz) + pts(1,i)**2*ab
+        xx2(iz1) = xx2(iz1) + pts(1,i)**2*(1.0d0-ab)
+        px(iz) = px(iz) + pts(2,i)/gam*ab
+        px(iz1) = px(iz1) + pts(2,i)/gam*(1.0d0-ab)
+        px2(iz) = px2(iz) + (pts(2,i)/gam)**2*ab
+        px2(iz1) = px2(iz1) + (pts(2,i)/gam)**2*(1.0d0-ab)
+        yy(iz) = yy(iz) + pts(3,i)*ab
+        yy(iz1) = yy(iz1) + pts(3,i)*(1.0d0-ab)
+        yy2(iz) = yy2(iz) + pts(3,i)**2*ab
+        yy2(iz1) = yy2(iz1) + pts(3,i)**2*(1.0d0-ab)
+        py(iz) = py(iz) + pts(4,i)/gam*ab
+        py(iz1) = py(iz1) + pts(4,i)/gam*(1.0d0-ab)
+        py2(iz) = py2(iz) + (pts(4,i)/gam)**2*ab
+        py2(iz1) = py2(iz1) + (pts(4,i)/gam)**2*(1.0d0-ab)
+      enddo 
+      tmparry(:,1) = count
+      tmparry(:,2) = xx
+      tmparry(:,3) = xx2
+      tmparry(:,4) = px
+      tmparry(:,5) = px2
+      tmparry(:,6) = yy
+      tmparry(:,7) = yy2
+      tmparry(:,8) = py
+      tmparry(:,9) = py2
+
+      nsend = nslice*9
+
+      tmpglb = 0.0d0
+      call MPI_ALLREDUCE(tmparry,tmpglb,nsend,MPI_DOUBLE_PRECISION,&
+                            MPI_SUM,MPI_COMM_WORLD,ierr)
+      count = tmpglb(:,1)
+      xx = tmpglb(:,2)
+      xx2 = tmpglb(:,3)
+      px = tmpglb(:,4)
+      px2 = tmpglb(:,5)
+      yy = tmpglb(:,6)
+      yy2 = tmpglb(:,7)
+      py = tmpglb(:,8)
+      py2 = tmpglb(:,9)
+
+      !print*,"sum count: ",sum(count)
+      do i = 1, nslice
+        if(count(i).gt.1) then
+          xx(i) = xx(i)/count(i)
+          xx2(i) = xx2(i)/count(i)
+          px(i) = px(i)/count(i)
+          px2(i) = px2(i)/count(i)
+          yy(i) = yy(i)/count(i)
+          yy2(i) = yy2(i)/count(i)
+          py(i) = py(i)/count(i)
+          py2(i) = py2(i)/count(i)
+        else
+          xx(i) = 0.0d0
+          xx2(i) = 0.0d0
+          px(i) = 0.0d0
+          px2(i) = 0.0d0
+          yy(i) = 0.0d0
+          yy2(i) = 0.0d0
+          py(i) = 0.0d0
+          py2(i) = 0.0d0
+        endif
+      enddo
+
+      sigx = 0.0d0
+      sigpx = 0.0d0
+      sigy = 0.0d0
+      sigpy = 0.0d0
+      do i = 1, nslice
+        if(count(i).gt.1) then
+          sigx(i) = sqrt(abs(xx2(i)-xx(i)**2))
+          sigpx(i) = sqrt(abs(px2(i)-px(i)**2))
+          sigy(i) = sqrt(abs(yy2(i)-yy(i)**2))
+          sigpy(i) = sqrt(abs(py2(i)-py(i)**2))
+        endif
+      enddo
+
+      call normVec1(rndgs,innp)
+
+      do i = 1, innp
+        iz = (pts(5,i)-zmin)/hz + 1
+        if(iz.lt.1) iz = 1
+        if(iz.ge.nslice) iz = nslice-1
+        iz1 = iz + 1
+        ab = ((zmin-pts(5,i))+iz*hz)/hz
+
+        sgx = sigx(iz)*ab+sigx(iz1)*(1.0d0-ab)
+        sgpx = sigpx(iz)*ab+sigpx(iz1)*(1.0d0-ab)
+        sgy = sigy(iz)*ab+sigy(iz1)*(1.0d0-ab)
+        sgpy = sigpy(iz)*ab+sigpy(iz1)*(1.0d0-ab)
+        cur = count(iz)*ab+count(iz1)*(1.0d0-ab)
+
+        if(cur.gt.5.0d0) then
+          sigv = 1.0d0/sqrt((sgpx+sgpy)/2*sqrt(sgpx*sgpy))
+          sz = 0.5d0*(pts(1,i)/sgx)**2+0.5d0*(pts(3,i)/sgy)**2
+          dens = cur/sgx/sgy*exp(-sz)
+          sigdg = sqrt(cons*dens*sigv)
+          pts(6,i) = pts(6,i) - sigdg*rndgs(i)
+        endif
+      enddo
+
+      end subroutine ibsAnaEng_BPM
+
       end module BPMclass
