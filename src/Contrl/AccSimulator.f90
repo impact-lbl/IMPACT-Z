@@ -801,6 +801,19 @@
             call shiftlong_BPM(Bpts%Pts1,bitype,Nplocal,Np,Bpts%refptcl(5),&
                                Bpts%refptcl(6))
           endif
+          !change the reference particle energy by "tmplump" eV
+          !without changing the energy of each particle
+          if(bitype.eq.-22) then
+            call getparam_BeamLineElem(Blnelem(i),3,tmplump)
+            tmplump = tmplump/Bpts%Mass
+            if(-Bpts%refptcl(6)+tmplump.le.1.0d0) then
+              if(myid.eq.0) then
+                print*,"reference energy below rest energy at element: ",i
+              endif
+              stop
+            endif
+            call chgrefeng_BPM(Bpts%Pts1,Nplocal,tmplump,Bpts%refptcl(6))
+          endif
           !instant heating from IBS
           if(bitype.eq.-20) then
             call getparam_BeamLineElem(Blnelem(i),3,b0)
