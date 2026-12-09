@@ -299,7 +299,7 @@
           Pts1(1,i) = Pts1(1,i) -tmpy*Pts1(2,i)/tmppy
           Pts1(3,i) = tmpx - tmpy*tmppx/tmppy
           Pts1(4,i) = tmppx
-          Pts1(5,i) = Pts1(5,i) + tmpy*gam/tmppy
+          Pts1(5,i) = Pts1(5,i) - tmpy*gam/tmppy
         enddo
 
         end subroutine xrot_BPM
@@ -328,7 +328,7 @@
           Pts1(1,i) = tmpx - tmpy*tmppx/tmppy
           Pts1(2,i) = tmppx
           Pts1(3,i) = Pts1(3,i) -tmpy*Pts1(4,i)/tmppy
-          Pts1(5,i) = Pts1(5,i) + tmpy*gam/tmppy
+          Pts1(5,i) = Pts1(5,i) - tmpy*gam/tmppy
         enddo
 
         end subroutine yrot_BPM
