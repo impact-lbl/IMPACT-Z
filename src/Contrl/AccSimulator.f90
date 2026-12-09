@@ -1153,8 +1153,13 @@
                 call map1_BeamBunch(Bpts,z,tau2)
               endif
             else
-              call Sector_Dipole(tau1,beta0,hd0,hd1,Bpts%Pts1,&
+              if(bmpstp.le.1000) then
+                call Sector_Dipole(tau1,beta0,hd0,hd1,Bpts%Pts1,&
                                    Nplocal,qm0)
+              else
+                call exactSector_Dipole(tau1,beta0,hd0,r0,hd1,Bpts%Pts1,&
+                     Nplocal,qm0)
+              endif
               z = z + tau1
               angz = angz + tau1*hd0
             endif
