@@ -15,6 +15,8 @@
 !  4) Itype = -13, collimator slit
 !  5) Itype = -21, shift the beam centroid in 6D phase space by the amount
 !                  given in Param(3) - Param(10).
+!  6) Itype = -22, change the reference particle energy by the amount
+!                  given in Param(3) (eV) without changing the particles.
 !----------------------------------------------------------------
       module BPMclass
         use PhysConstclass
@@ -401,6 +403,26 @@
           ptc = ptc + tmpgl(2)
 
         end subroutine shiftlong_BPM
+
+        !change the reference particle energy by dgam (in units of mc^2)
+        !without changing the energy of each particle.
+        !btype = -22
+        subroutine chgrefeng_BPM(Pts1,innp,dgam,ptc)
+        implicit none
+        include 'mpif.h'
+        integer, intent(in) :: innp
+        double precision, pointer, dimension(:,:) :: Pts1
+        double precision, intent(in) :: dgam
+        real*8, intent(inout) :: ptc
+        integer :: i
+
+        do i = 1, innp
+          Pts1(6,i) = Pts1(6,i) + dgam
+        enddo
+
+        ptc = ptc - dgam
+
+        end subroutine chgrefeng_BPM
 
         !The following subroutine increases the uncorrelated energy spread by heating
         subroutine engheater_BPM(Pts1,innp,b0,qmass)
