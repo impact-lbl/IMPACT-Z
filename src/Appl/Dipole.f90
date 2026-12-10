@@ -854,7 +854,7 @@
 
           omega = (x**2-y**2)*c(1)/2 + y**2*c(6)*ivonepdel/2+x**3*(4*c(7)-c(3))*ivonepdel/12+&
                 x*y**2*(-4*c(7)+c(1)*c(4))*ivonepdel/4+(x**2*px-2*x*y*py)*c(2)*ivonepdel/2-&
-                y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap
+                y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap*ivonepdel/24
           ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
 
           ptarry1(1,i) = ptarry2(1)/Scxl
@@ -930,7 +930,7 @@
 
           omega = (x**2-y**2)*c(1)/2 + y**2*c(6)*ivonepdel/2+x**3*(4*c(7)-c(3))*ivonepdel/12+&
           x*y**2*(-4*c(7)+c(1)*c(4))*ivonepdel/4-(x**2*px-2*x*y*py)*c(2)*ivonepdel/2+&
-          y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap
+          y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap*ivonepdel/24
           ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
 
           ptarry1(1,i) = ptarry2(1)/Scxl
