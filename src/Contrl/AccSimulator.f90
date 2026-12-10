@@ -124,7 +124,7 @@
         double precision, dimension(9) :: tmpquad
         double precision, dimension(10) :: tmpdipole 
         double precision, dimension(11) :: tmprf
-        double precision, dimension(15) :: tmpslrf
+        double precision, dimension(16) :: tmpslrf
         double precision, dimension(14) :: tmp13
         double precision, dimension(25) :: tmpdtl
         double precision, dimension(12) :: tmpwig
@@ -342,6 +342,7 @@
             tmpslrf(13) = val12(i)
             tmpslrf(14) = val13(i)
             tmpslrf(15) = val14(i)
+            tmpslrf(16) = val15(i)
             call setparam_Dipole(beamln10(idipole),tmpslrf)
             Blnelem(i) = assign_BeamLineElem(beamln10(idipole))
           else if(bitype(i).eq.5) then
@@ -633,9 +634,9 @@
         !for bending magnet Transport transfer matrix implementation
         double precision :: hd0,hd1,dstr1,dstr2,angF,tanphiF,tanphiFb,&
             angB,tanphiB,tanphiBb,hF,hB,qm0,qmi,psi1,psi2,r0,gamn,gambet,&
-            angz,dpi,ang0,hgap,betai,rcpgammai,ssll
+            angz,dpi,ang0,hgap,betai,rcpgammai,ssll,r0csr
         double precision, dimension(6) :: ptarry
-        double precision, dimension(15) :: dparam
+        double precision, dimension(16) :: dparam
         real*8 :: xradmin,xradmax,yradmin,yradmax
         !for csr wake
         integer :: bitypeold,bitypeold2
@@ -1100,8 +1101,10 @@
               tanphiB = tan(angB)
               psi2 = hd0*hgap*dstr2*(1.0+sin(angB)*sin(angB))/cos(angB)
               tanphiBb = tan(angB-psi2)
-              qm0 = Bpts%Charge/Bpts%Mass
+              !a field (1+dparam(16))*B bends like a charge (1+dparam(16))*q
+              qm0 = Bpts%Charge/Bpts%Mass/(1.0d0+dparam(16))
               r0  = abs(1.0d0/hd0)
+              r0csr = r0/abs(1.0d0+dparam(16))
 
               !print*,"bend: ",hd0,tanphiF,psi1,tanphiFb,tanphiB,psi2,tanphiBb
 
@@ -1127,7 +1130,8 @@
               dstr2 = dstr1 !fringe field K of exit. here, assume Kb = Kf
               hd0 = ang0/blength !k0
               r0  = 1.0d0/hd0
-              qm0 = Bpts%Charge/Bpts%Mass
+              qm0 = Bpts%Charge/Bpts%Mass/(1.0d0+dparam(16))
+              r0csr = r0/abs(1.0d0+dparam(16))
 
               call Fpolhwlee_Dipole(hd0,hd1,hF,hgap,dstr1,angF,Bpts%Pts1,Nplocal,gamma0,qm0)
             endif
@@ -1418,7 +1422,7 @@
                 else
                    !downstream of the bend: use the retained bend length and
                    !the distance from the bend entrance accumulated in sentr.
-                   !r0 still holds the most recent bend's radius (it is only
+                   !r0csr still holds the most recent bend's radius (it is only
                    !set in the bend branch), so it is correct here.
                    zwkmin = range(5)/(-Bpts%refptcl(6)) + (z-zbleng+sentr)
                    bendlen = bendlencsr
@@ -1430,7 +1434,7 @@
 !using IGF for the s-s csr wake
                 denszp = 0.0d0
                 denszpp = 0.0d0
-                call csrwakeTrIGF_FieldQuant(Nz,r0,zwkmin,hzwake,&
+                call csrwakeTrIGF_FieldQuant(Nz,r0csr,zwkmin,hzwake,&
                               bendlen,densz,denszp,denszpp,gam,ezwake)
 
               endif
@@ -1476,7 +1480,7 @@
                   gamma0 = -Bpts%refptcl(6)
                   beta=sqrt((gamma0+1.d0)*(gamma0-1.d0))/gamma0
                   brho=gamma0*beta/Clight*Bmass
-                  b0 =abs(brho*dparam(2)/blength)
+                  b0 =abs(brho*dparam(2)/blength*(1.0d0+dparam(16)))
                   call ISRchicane(Bpts%Pts1,Nplocal,tau2,gamma0,b0)
                 endif
                 if(bmpstp.le.1000) then
@@ -1507,7 +1511,7 @@
                   gamma0 = -Bpts%refptcl(6)
                   beta=sqrt((gamma0+1.d0)*(gamma0-1.d0))/gamma0
                   brho=gamma0*beta/Clight*Bmass
-                  b0 =abs(brho*dparam(2)/blength)
+                  b0 =abs(brho*dparam(2)/blength*(1.0d0+dparam(16)))
                   call ISRchicane(Bpts%Pts1,Nplocal,tau2,gamma0,b0)
                 endif
                 if(bmpstp.le.1000) then
