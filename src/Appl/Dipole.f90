@@ -11,7 +11,7 @@
       module Dipoleclass
         use PhysConstclass
         use Dataclass
-        integer, private, parameter :: Nparam = 15
+        integer, private, parameter :: Nparam = 16
         type Dipole
           !Itype = 4
           integer :: Nseg,Mapstp,Itype
@@ -28,6 +28,7 @@
           !      (13) : rotation error x
           !      (14) : rotation error y
           !      (15) : rotation error z
+          !      (16) : relative field error dB/B, reference orbit unchanged
         end type Dipole
         interface getparam_Dipole
           module procedure getparam1_Dipole,  &
