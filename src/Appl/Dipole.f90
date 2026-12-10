@@ -800,6 +800,7 @@
         integer :: i
         real*8 :: gambet2,gambet,beta0,x,px,y,py,ivonepdel,omega,z
         real*8, dimension(9) :: c
+        real*8 :: gap
         real*8 :: qmrel
 
         sinphi2 = sin(ang)*sin(ang)
@@ -825,6 +826,10 @@
         c(8) = h0**2*secphi
         c(9) = h0**2*secphi3
 
+        !the k3 terms are k3/hgap: avoid 0/0 for k3 = 0 and a zero gap
+        gap = hgap
+        if(k3.eq.0.0d0) gap = 1.0d0
+
         ptarry2 = 0.0d0
 
         do i = 1, Nplocal
@@ -849,12 +854,12 @@
 
           ptarry2(4) = py + y*(-c(1) + c(6)*ivonepdel) - &
                             x*py*c(2)*ivonepdel-y*px*c(4)*ivonepdel + &
-                            k3*y**3/hgap*ivonepdel*(2.0d0/3.0d0*c(8)-4.0d0/3.0d0*c(9)) - &
+                            k3*y**3/gap*ivonepdel*(2.0d0/3.0d0*c(8)-4.0d0/3.0d0*c(9)) - &
                             2*x*y*c(7)*ivonepdel 
 
           omega = (x**2-y**2)*c(1)/2 + y**2*c(6)*ivonepdel/2+x**3*(4*c(7)-c(3))*ivonepdel/12+&
                 x*y**2*(-4*c(7)+c(1)*c(4))*ivonepdel/4+(x**2*px-2*x*y*py)*c(2)*ivonepdel/2-&
-                y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap
+                y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/gap
           ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
 
           ptarry1(1,i) = ptarry2(1)/Scxl
@@ -877,6 +882,7 @@
         integer :: i
         real*8 :: gambet2,gambet,beta0,x,px,y,py,omega,ivonepdel,z,qmrel
         real*8, dimension(9) :: c
+        real*8 :: gap
 
         sinphi2 = sin(ang)*sin(ang)
         tanphi = tan(ang)
@@ -900,6 +906,10 @@
         c(7) = h1*tanphi
         c(8) = h0**2*secphi
         c(9) = h0**2*secphi3
+
+        !the k3 terms are k3/hgap: avoid 0/0 for k3 = 0 and a zero gap
+        gap = hgap
+        if(k3.eq.0.0d0) gap = 1.0d0
 
         ptarry2 = 0.0d0
 
@@ -925,12 +935,12 @@
 
           ptarry2(4) = py + y*(-h0*tanphi + h0**2*(1.0d0+sinphi2)*secphi3*fint*hgap*ivonepdel) + &
                             (x*py+y*px)*h0*tanphi2*ivonepdel+y*px*h0*ivonepdel+x*y*h0**2*secphi2*tanphi*ivonepdel + &
-                            k3*y**3*h0**2/hgap*ivonepdel*(2.0d0/3.0d0*secphi-4.0d0/3.0d0*secphi3) - &
+                            k3*y**3*h0**2/gap*ivonepdel*(2.0d0/3.0d0*secphi-4.0d0/3.0d0*secphi3) - &
                              2*x*y*h1*tanphi*ivonepdel         
 
           omega = (x**2-y**2)*c(1)/2 + y**2*c(6)*ivonepdel/2+x**3*(4*c(7)-c(3))*ivonepdel/12+&
           x*y**2*(-4*c(7)+c(1)*c(4))*ivonepdel/4-(x**2*px-2*x*y*py)*c(2)*ivonepdel/2+&
-          y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/hgap
+          y**2*px*c(4)*ivonepdel/2 + k3*y**4*(4*c(8)-8*c(9))/gap
           ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
 
           ptarry1(1,i) = ptarry2(1)/Scxl
