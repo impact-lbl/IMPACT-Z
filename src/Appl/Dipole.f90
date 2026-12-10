@@ -494,8 +494,9 @@
           ptarry1(3,i) = ptarry1(3,i)*Scxl
           ptarry1(4,i) = ptarry1(4,i)/gambetz
           ptarry1(5,i) = -ptarry1(5,i)*beta0*Scxl
-          ptarry1(6,i) = -ptarry1(6,i)/beta0/gambet - &
-                       (ptarry1(7,i)-qm0)/qm0
+          ptarry1(6,i) = -ptarry1(6,i)/beta0/gambet
+          ptarry1(6,i) = ptarry1(6,i) - (1.0d0+ptarry1(6,i))* &
+                       (ptarry1(7,i)/qm0-1.0d0)/(ptarry1(7,i)/qm0)
 
           ptarry2(1) = ptarry1(1,i) - 0.5d0*h0*tanphi2*ptarry1(1,i)**2 + &
                      0.5d0*h0*secphi2*ptarry1(3,i)**2
@@ -520,7 +521,8 @@
           ptarry1(3,i) = ptarry2(3)/Scxl
           ptarry1(4,i) = ptarry2(4)*gambetz
           ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
-          ptarry1(6,i) = -beta0*gambet*(ptarry2(6)+(ptarry1(7,i)-qm0)/qm0)
+          ptarry1(6,i) = -beta0*gambet*(ptarry2(6)+(1.0d0+ptarry2(6))* &
+                       (ptarry1(7,i)/qm0-1.0d0))
         enddo
 
         end subroutine Fpol_Dipole
@@ -559,8 +561,9 @@
           ptarry1(4,i) = ptarry1(4,i)/gambetz
 !          ptarry1(4,i) = ptarry1(4,i)/gambet
           ptarry1(5,i) = -ptarry1(5,i)*beta0*Scxl
-          ptarry1(6,i) = -ptarry1(6,i)/beta0/gambet - &
-                       (ptarry1(7,i)-qm0)/qm0
+          ptarry1(6,i) = -ptarry1(6,i)/beta0/gambet
+          ptarry1(6,i) = ptarry1(6,i) - (1.0d0+ptarry1(6,i))* &
+                       (ptarry1(7,i)/qm0-1.0d0)/(ptarry1(7,i)/qm0)
 
           ptarry2(1) = ptarry1(1,i) + 0.5d0*h0*tanphi2*ptarry1(1,i)**2 - &
                      0.5d0*h0*secphi2*ptarry1(3,i)**2
@@ -585,7 +588,8 @@
           ptarry1(3,i) = ptarry2(3)/Scxl
           ptarry1(4,i) = ptarry2(4)*gambetz
           ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
-          ptarry1(6,i) = -beta0*gambet*(ptarry2(6)+(ptarry1(7,i)-qm0)/qm0)
+          ptarry1(6,i) = -beta0*gambet*(ptarry2(6)+(1.0d0+ptarry2(6))* &
+                       (ptarry1(7,i)/qm0-1.0d0))
         enddo
 
         end subroutine Bpol_Dipole
@@ -760,7 +764,8 @@
           y0     =  ptarry1(3,i)*Scxl
           yp0    =  ptarry1(4,i)/gambetz
           z0     = -ptarry1(5,i)*beta0*Scxl
-          eta    = -ptarry1(6,i)/beta0/gambet-(ptarry1(7,i)-qm0)/qm0
+          eta    = -ptarry1(6,i)/beta0/gambet
+          eta    = eta-(1.0d0+eta)*(ptarry1(7,i)/qm0-1.0d0)/(ptarry1(7,i)/qm0)
           !applying transfer map up to 2nd order
           ptarry2(1) = R11*x0 +R12*xp0 +R16*eta &
               +T111*x0**2 +T112*x0*xp0 +T116*x0*eta &
@@ -771,6 +776,8 @@
           ptarry2(4) = yp0
           ptarry2(5) = R51*x0+R52*xp0+z0+R56*eta &
                        +T522*xp0**2+T544*yp0**2+T526*xp0*eta
+          !the velocity term len/gam2 of R56 follows the true momentum
+          ptarry2(5) = ptarry2(5) - len/gam2*(ptarry1(6,i)/beta0/gambet+eta)
           ptarry2(6) = eta
 
           xp=ptarry2(2)
@@ -782,7 +789,8 @@
           ptarry1(3,i) = ptarry2(3)/Scxl
           ptarry1(4,i) = ptarry2(4)*gambetz
           ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
-          ptarry1(6,i) = -beta0*gambet*(ptarry2(6)+(ptarry1(7,i)-qm0)/qm0)
+          ptarry1(6,i) = -beta0*gambet*(ptarry2(6)+(1.0d0+ptarry2(6))* &
+                       (ptarry1(7,i)/qm0-1.0d0))
         enddo
 
         end subroutine Sector_Dipole
@@ -800,7 +808,7 @@
         integer :: i
         real*8 :: gambet2,gambet,beta0,x,px,y,py,ivonepdel,omega,z
         real*8, dimension(9) :: c
-        real*8 :: qmrel
+        real*8 :: qmr
 
         sinphi2 = sin(ang)*sin(ang)
         tanphi = tan(ang)
@@ -828,16 +836,17 @@
         ptarry2 = 0.0d0
 
         do i = 1, Nplocal
+          !charge ratio qmr: reference-charge orbit with momenta / qmr
+          qmr = ptarry1(7,i)/qm0
           x = ptarry1(1,i)*Scxl
-          px = ptarry1(2,i)/gambet
+          px = ptarry1(2,i)/gambet/qmr
           y = ptarry1(3,i)*Scxl
-          py = ptarry1(4,i)/gambet
+          py = ptarry1(4,i)/gambet/qmr
           z = -ptarry1(5,i)*Scxl*beta0
 
           !1+delta
           !ivonepdel = 1.0d0/(1.0d0-ptarry1(6,i)/gambet2)
-          qmrel = (ptarry1(7,i)-qm0)/qm0
-          ivonepdel = 1.0d0/(1.0d0+(qmrel/beta0-ptarry1(6,i)/gambet2))
+          ivonepdel = qmr/(1.0d0-ptarry1(6,i)/gambet2)
 
           ptarry2(1) = x + 0.5d0*(-c(2)*x**2 + c(4)*y**2)*ivonepdel
 
@@ -858,9 +867,9 @@
           ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
 
           ptarry1(1,i) = ptarry2(1)/Scxl
-          ptarry1(2,i) = ptarry2(2)*gambet
+          ptarry1(2,i) = ptarry2(2)*gambet*qmr
           ptarry1(3,i) = ptarry2(3)/Scxl
-          ptarry1(4,i) = ptarry2(4)*gambet
+          ptarry1(4,i) = ptarry2(4)*gambet*qmr
           ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
         enddo
 
@@ -875,7 +884,7 @@
         double precision, dimension(6) :: ptarry2
         double precision :: tanphi,tanphi2,tanphi3,sinphi2,secphi2,secphi,secphi3
         integer :: i
-        real*8 :: gambet2,gambet,beta0,x,px,y,py,omega,ivonepdel,z,qmrel
+        real*8 :: gambet2,gambet,beta0,x,px,y,py,omega,ivonepdel,z,qmr
         real*8, dimension(9) :: c
 
         sinphi2 = sin(ang)*sin(ang)
@@ -904,15 +913,16 @@
         ptarry2 = 0.0d0
 
         do i = 1, Nplocal
+          !charge ratio qmr: reference-charge orbit with momenta / qmr
+          qmr = ptarry1(7,i)/qm0
           x = ptarry1(1,i)*Scxl
-          px = ptarry1(2,i)/gambet
+          px = ptarry1(2,i)/gambet/qmr
           y = ptarry1(3,i)*Scxl
-          py = ptarry1(4,i)/gambet
+          py = ptarry1(4,i)/gambet/qmr
           z = -ptarry1(5,i)*Scxl*beta0
 
           !ivonepdel = 1.0d0/(1.0d0-ptarry1(6,i)/gambet2)
-          qmrel = (ptarry1(7,i)-qm0)/qm0
-          ivonepdel = 1.0d0/(1.0d0+(qmrel/beta0-ptarry1(6,i)/gambet2))
+          ivonepdel = qmr/(1.0d0-ptarry1(6,i)/gambet2)
 
           ptarry2(1) = x + 0.5d0*h0*(tanphi2*x**2 - &
                      secphi2*y**2)*ivonepdel
@@ -934,9 +944,9 @@
           ptarry2(5) = z + (omega-(x**2-y**2)*c(1)/2)*ivonepdel
 
           ptarry1(1,i) = ptarry2(1)/Scxl
-          ptarry1(2,i) = ptarry2(2)*gambet
+          ptarry1(2,i) = ptarry2(2)*gambet*qmr
           ptarry1(3,i) = ptarry2(3)/Scxl
-          ptarry1(4,i) = ptarry2(4)*gambet
+          ptarry1(4,i) = ptarry2(4)*gambet*qmr
           ptarry1(5,i) = -ptarry2(5)/Scxl/beta0
         enddo
 
@@ -956,7 +966,7 @@
         real*8 :: len,beta0,b01,rho,qm0,k1,k10
         double precision, dimension(6) :: tmpt
         real*8 :: h0,gambet0,theta,gamma0,pz,pxl,dpxl,xl,yl,tl,th1,th2,&
-                  tmp1,pxhlf,pyhlf,gam0,gam,gambet00,b0,pz1,qmrel
+                  tmp1,pxhlf,pyhlf,gam0,gam,gambet00,b0,pz1,qmr
        
         integer :: i
 
@@ -967,8 +977,6 @@
 
 !        print*,"rho: ",len,rho,b0,k1,ptarry1(1:6,1)
         !k1 = 0.0d0
-        k1 = k10
-        b0 = b01
         gambet00 = gambet0
 
 !        gambet0 = 1.0d0
@@ -983,9 +991,11 @@
           tmpt(4) = ptarry1(4,i)/gambet0
           tmpt(5) = -ptarry1(5,i)*Scxl
 
-          qmrel = (ptarry1(7,i)-qm0)/qm0
+          qmr = ptarry1(7,i)/qm0
+          b0 = b01*qmr
+          k1 = k10*qmr
 
-          tmpt(6) = -ptarry1(6,i)/gambet0 + qmrel
+          tmpt(6) = -ptarry1(6,i)/gambet0
 
 ! apply half thin lens kick from k1, from MaryLie manual paper...
           pxhlf = tmpt(2) - k1*(tmpt(1)+h0*(3.0d0*tmpt(1)**2+&
@@ -1008,8 +1018,7 @@
           th1 = dasin(tmpt(2)/tmp1)
           th2 = dasin(pxl/tmp1)
           yl = tmpt(3)+ tmpt(4)*len/(b0*rho)+tmpt(4)/b0*(th1-th2)
-          tl = tmpt(5)-tmpt(6)*len/(b0*rho)-(1.0d0/beta0+tmpt(6))/b0*(th1-th2)
-          !tl = tmpt(5)-tmpt(6)*len/(b0*rho)-(1.0d0/beta0+tmpt(6))/b0*(th1-th2) + (1.0d0-h0/b0)*len/beta0
+          tl = tmpt(5)-tmpt(6)*len/(b0*rho)-(1.0d0/beta0+tmpt(6))/b0*(th1-th2) + (qmr-1.0d0)/qmr*len/beta0
 
 !          print*,"th: ",th1,th2,tmpt(5),tmpt(6),len,b0,rho,beta0
           tmpt(1) = xl
